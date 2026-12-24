@@ -1,7 +1,9 @@
 import re
+from pathlib import Path
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, HTMLResponse, Response
+from fastapi.staticfiles import StaticFiles
 
 from .exporter import generate_docx_bytes, generate_pdf_bytes
 from .jd_analyzer import analyze_job_description
@@ -166,4 +168,39 @@ def export_pdf(req: ExportRequest):
         content=data,
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{safe_name}.pdf"'},
+    )
+
+
+FRONTEND_DIST_DIR = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
+if (FRONTEND_DIST_DIR / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=str(FRONTEND_DIST_DIR / "assets")), name="assets")
+
+
+@app.get("/{full_path:path}", include_in_schema=False)
+def serve_frontend(full_path: str):
+    if full_path.startswith("api/") or full_path == "api":
+        raise HTTPException(status_code=404, detail="API route not found")
+
+    if FRONTEND_DIST_DIR.is_dir():
+        target = (FRONTEND_DIST_DIR / full_path).resolve()
+        if full_path and target.is_file() and str(target).startswith(str(FRONTEND_DIST_DIR.resolve())):
+            return FileResponse(str(target))
+        index_file = FRONTEND_DIST_DIR / "index.html"
+        if index_file.is_file():
+            return FileResponse(str(index_file))
+
+    return HTMLResponse(
+        status_code=200,
+        content="""
+        <html>
+          <body style="font-family: system-ui, sans-serif; background:#0f172a; color:#f8fafc; padding:40px; max-width:720px; margin:auto;">
+            <h2>ResumeForge AI Backend is Live</h2>
+            <p>The API is running at <code>/api/health</code> and <code>/docs</code>, but the React frontend bundle (<code>frontend/dist</code>) has not been built on this server yet.</p>
+            <p>In Render Dashboard → <b>Settings → Build Command</b>, set:</p>
+            <pre style="background:#1e293b; padding:14px; border-radius:8px; overflow:auto;">pip install -r backend/requirements.txt && npm --prefix frontend install && npm --prefix frontend run build</pre>
+            <p>Then click <b>Manual Deploy → Clear build cache &amp; deploy</b>.</p>
+          </body>
+        </html>
+        """,
     )

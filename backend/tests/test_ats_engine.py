@@ -149,3 +149,15 @@ algorithmsazureazure databricksbig datacompliance data pipelinesdata processingd
     assert len(data["changes"]) >= 4
     assert data["tailored_report"]["overall_score"] > data["original_report"]["overall_score"]
     assert data["tailored_report"]["overall_score"] >= 78
+
+
+def test_root_serves_frontend_or_fallback_and_docs():
+    res_root = client.get("/")
+    assert res_root.status_code == 200
+    assert "text/html" in res_root.headers["content-type"]
+
+    res_docs = client.get("/docs")
+    assert res_docs.status_code == 200
+
+    res_404 = client.get("/api/nonexistent-route")
+    assert res_404.status_code == 404

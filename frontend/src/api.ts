@@ -1,6 +1,6 @@
 import type { AIProvider, AnalyzeResponse, ATSReport, ResumeData, TailorResponse } from './types';
 
-const API_BASE = '/api';
+const API_BASE = import.meta.env.VITE_API_BASE || '/api';
 
 async function handleJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
